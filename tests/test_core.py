@@ -54,11 +54,11 @@ class RecordingTests(unittest.TestCase):
         a=self.record(); b=self.record(); c=self.record(); self.store.favorite(a['id'],True)
         Usage=namedtuple('Usage','total used free')
         def usage():
-            n=len(self.store.sessions()); used=80+5*n; return Usage(100,used,100-used)
+            n=len(self.store.sessions()); return Usage(100000,100000-(100 if n>1 else 20000),100 if n>1 else 20000)
         self.store.cleanup(DEFAULT,usage=usage)
         self.assertEqual([m['id'] for m in self.store.sessions()],[a['id']]); self.assertFalse((self.store.path/b['id']).exists()); self.assertFalse((self.store.path/c['id']).exists())
     def test_below_threshold_does_not_delete(self):
-        a=self.record(); U=namedtuple('U','total used free'); self.store.cleanup(DEFAULT,usage=lambda:U(100,89,11)); self.assertEqual(len(self.store.sessions()),1)
+        a=self.record(); U=namedtuple('U','total used free'); self.store.cleanup(DEFAULT,usage=lambda:U(100000,90000,10000)); self.assertEqual(len(self.store.sessions()),1)
     def test_full_protected_disk_fails_safely(self):
         a=self.record(); self.store.favorite(a['id'],True); U=namedtuple('U','total used free')
         with self.assertRaises(OSError): self.store.cleanup(DEFAULT,usage=lambda:U(100,95,5))
@@ -67,7 +67,7 @@ class RecordingTests(unittest.TestCase):
     def test_never_deletes_active_or_unrelated(self):
         a=self.record(); w=self.writer(); w.write(frames(20)); p=w.p; (self.store.path/'other.txt').write_text('keep')
         U=namedtuple('U','total used free')
-        def usage(): return U(100,96 if self.store.sessions() else 70,4 if self.store.sessions() else 30)
+        def usage(): return U(100000,99900 if self.store.sessions() else 70000,100 if self.store.sessions() else 30000)
         self.store.cleanup(DEFAULT,usage=usage); self.assertTrue(p.exists()); self.assertTrue((self.store.path/'other.txt').exists()); w.abort()
     def test_clock_goes_backward_order_still_correct(self):
         w=SegmentWriter(self.store,100,4,validate(DEFAULT|{'seconds':1}),clock=lambda:10000); w.write(frames(100)); w.close()
@@ -86,3 +86,47 @@ class RecordingTests(unittest.TestCase):
         try:
             b=p.read(); self.assertEqual(p.rate,48000); self.assertEqual(p.channels,2); self.assertEqual(len(b),p.frames*6)
         finally:p.close()
+
+    def test_renamed_wav_protects_pair_and_excludes_bytes(self):
+        m=self.record(); p=self.store.path/m['id']
+        first=p/m['files'][0]['name']; second=p/m['files'][1]['name']
+        first.rename(p/'My best jam.wav')
+        U=namedtuple('U','total used free')
+        stats,_=self.store.ring_metrics(lambda:U(100000,90000,10000))
+        self.assertEqual(stats['ring_bytes'],0); self.assertGreater(stats['protected_bytes'],0)
+        self.assertEqual(stats['ring_percent'],0)
+        self.assertTrue(self.store.sessions()[0]['protected'])
+        other=self.record()
+        self.store.cleanup(DEFAULT,usage=lambda:U(100000,99900 if (self.store.path/other['id']).exists() else 80000,100 if (self.store.path/other['id']).exists() else 20000))
+        self.assertTrue((p/'My best jam.wav').exists()); self.assertTrue(second.exists())
+        self.assertFalse((self.store.path/other['id']).exists())
+        with self.assertRaises(ValueError): self.store.remove(m['id'])
+
+    def test_web_name_protection_is_persistent(self):
+        m=self.record(); self.store.rename(m['id'],'Good take')
+        self.store.favorite(m['id'],False); self.store.rename(m['id'],'')
+        self.assertTrue(self.store.sessions()[0]['protected'])
+        with self.assertRaises(ValueError): self.store.remove(m['id'])
+
+    def test_legacy_manifest_still_detects_rename(self):
+        from jam.core import atomic_json
+        m=self.record(); p=self.store.path/m['id']; meta=read_json(p/'session.json')
+        meta.pop('filename_hash'); atomic_json(p/'session.json',meta)
+        self.assertFalse(self.store.sessions()[0]['protected'])
+        (p/m['files'][0]['name']).rename(p/'old-but-good.wav')
+        self.assertTrue(self.store.sessions()[0]['protected'])
+
+    def test_restart_does_not_purge_renamed_file_in_pending_deletion(self):
+        m=self.record(); p=self.store.path/m['id']; tomb=self.store.path/('.delete-'+m['id'])
+        p.rename(tomb); (tomb/m['files'][0]['name']).rename(tomb/'keep.wav')
+        self.store.recover()
+        self.assertTrue((p/'keep.wav').exists()); self.assertTrue((p/m['files'][1]['name']).exists())
+
+    def test_ring_ratio_ignores_saved_and_foreign_bytes(self):
+        a=self.record(); self.store.favorite(a['id'],True); b=self.record()
+        (self.store.path/'foreign.bin').write_bytes(bytes(1024))
+        managed=next(m['bytes'] for m in self.store.sessions() if m['id']==b['id'])
+        U=namedtuple('U','total used free')
+        stats,_=self.store.ring_metrics(lambda:U(100000,100000-managed,managed))
+        self.assertEqual(stats['ring_bytes'],managed)
+        self.assertEqual(stats['ring_percent'],50)

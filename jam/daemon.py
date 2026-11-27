@@ -51,11 +51,11 @@ def midi_loop(events,control):
 class Maintenance:
     """Storage housekeeping outside the audio writer; bounded to one worker."""
     def __init__(self,store,cfg):
-        self.store=store; self.cfg=cfg; self.error=None; self.done=threading.Event(); self.stop=threading.Event(); self.wake=threading.Event(); self.heartbeat=time.monotonic()
+        self.store=store; self.cfg=cfg; self.error=None; self.metrics={}; self.done=threading.Event(); self.stop=threading.Event(); self.wake=threading.Event(); self.heartbeat=time.monotonic()
         self.worker=threading.Thread(target=self.run,daemon=True); self.worker.start()
     def run(self):
         while not self.stop.is_set():
-            try: self.store.cleanup(self.cfg); self.error=None
+            try: self.metrics=self.store.cleanup(self.cfg) or {}; self.error=None
             except Exception as e: self.error=str(e)
             self.heartbeat=time.monotonic(); self.done.set(); self.wake.wait(2); self.wake.clear()
     def close(self): self.stop.set(); self.wake.set(); self.worker.join(1)
@@ -82,7 +82,7 @@ def main():
     command_seen=read_json(RUN/'command.json',{}).get('id'); requested=cfg['mode']=='continuous'; last_error=''; last_poll=0; last_status=0; pcm=None; writer=None; worker=None; stop=None; faults=[]; q=None; current=None; levels=[]; last_audio=0; last_disk=0; last_sync=0; boot_id=os.urandom(8).hex(); state='waiting'; retry=0; last_gap=read_json(ROOT/'state/last-gap.json'); durable_mono=None; total_durable=0; gap_count=0; last_notice=None
     def publish():
         d=shutil.disk_usage(store.path)
-        status=dict(state=state,error=last_error,mode=cfg['mode'],recording=state=='recording',device=current,devices=devices(),midi_ports=midi['ports'],midi_connected=midi['connected'],rate=pcm.rate if pcm else None,channels=pcm.channels if pcm else None,native_format=pcm.fmt if pcm else None,levels=levels,last_success=last_success,last_gap=last_gap,recovery_problems=recovery_problems,clock_synced=Path('/run/systemd/timesync/synchronized').exists(),storage=read_json(RUN/'storage.json',{}),used=round(100*d.used/d.total,1),free=d.free,capacity=d.total,boot_id=boot_id,updated=time.time(),updated_mono=time.monotonic(),led=read_json(RUN/'led.json',{}),active=writer.meta['id'] if writer and writer.p else None, durable_age=round(time.monotonic()-durable_mono,2) if durable_mono is not None else None, queue_blocks=q.qsize() if pcm and q else 0, gap_count=gap_count, maintenance_error=maintenance.error)
+        status=dict(state=state,error=last_error,mode=cfg['mode'],recording=state=='recording',device=current,devices=devices(),midi_ports=midi['ports'],midi_connected=midi['connected'],rate=pcm.rate if pcm else None,channels=pcm.channels if pcm else None,native_format=pcm.fmt if pcm else None,levels=levels,last_success=last_success,last_gap=last_gap,recovery_problems=recovery_problems,clock_synced=Path('/run/systemd/timesync/synchronized').exists(),storage=read_json(RUN/'storage.json',{}),used=round(100*d.used/d.total,1),free=d.free,capacity=d.total,boot_id=boot_id,updated=time.time(),updated_mono=time.monotonic(),led=read_json(RUN/'led.json',{}),active=writer.meta['id'] if writer and writer.p else None, durable_age=round(time.monotonic()-durable_mono,2) if durable_mono is not None else None, queue_blocks=q.qsize() if pcm and q else 0, gap_count=gap_count, maintenance_error=maintenance.error,ring=maintenance.metrics)
         atomic_json(RUN/'status.json',status,False)
     def disconnect(reason):
         nonlocal pcm,writer,worker,current,stop,levels,last_gap,durable_mono,gap_count

@@ -88,3 +88,6 @@ Siehe [ABNAHME.md](ABNAHME.md) für den Testplan.
 - Webserver mit begrenzten gleichzeitigen Anfragen; niedrigere Priorität für Web/Samba.
 - Eingebaute deutschsprachige Bedienungsanleitung, Speicherformat und Fallback-Hinweise in der Oberfläche.
 - USB-Medien ohne Neuformatierung, keine automatische Umschaltung im Betrieb.
+
+### Ringspeicher und umbenannte WAV-Dateien (Beta 0.1.2)
+Die Ringbelegung ist (ungeschützte WAV-Abschnitte einschließlich aktiver Aufnahme)/(dieselben Bytes + freier Speicher). Favoriten, umbenannte Dateien/Ordner und fremde Dateien zählen nicht zur Ringbelegung. Sie verkleinern die verfügbare Kapazität. Die ursprünglichen Dateinamen werden mit SHA-256 im Manifest erfasst; Abweichungen schützen das gesamte Stereopaar. Umbenennen über Samba ist möglich; manuelles Löschen bleibt möglich. Das Web-Umbenennen schützt dauerhaft. Eine physische Reserve bleibt bestehen. Wichtige Aufnahmen zusätzlich extern sichern.

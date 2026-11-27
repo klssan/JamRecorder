@@ -1,5 +1,5 @@
 """Pure recording/storage logic. PCM signed packed 24-bit little-endian."""
-import os, json, shutil, struct, time, uuid, re, threading, fcntl, errno, ctypes
+import os, json, shutil, struct, time, uuid, re, threading, fcntl, errno, ctypes, hashlib
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime, timezone
@@ -67,6 +67,34 @@ def split_pcm(data, channels, groups):
 def safe_name(s):
     return re.sub(r'[^A-Za-z0-9_-]+','_',s).strip('_')[:40] or 'Stereo'
 
+def filename_hash(names):
+    return hashlib.sha256(json.dumps(sorted(names),ensure_ascii=True,separators=(',',':')).encode('ascii')).hexdigest()
+
+def original_names(m):
+    names=[f['name'] for f in m['files']]
+    if not names or len(set(names))!=len(names) or any(not re.fullmatch(r'[A-Za-z0-9_-]+\.wav',n) for n in names):
+        raise ValueError('invalid original filenames')
+    return names
+
+def name_protected(p,m):
+    """Fail closed: names and directory inventory must match the original manifest."""
+    try:
+        names=original_names(m)
+        expected=m.get('filename_hash',filename_hash(names))
+        if expected!=filename_hash(names): return True
+        actual=[]
+        for entry in p.iterdir():
+            if entry.is_symlink() or not entry.is_file(): return True
+            if entry.name not in ('session.json','favorite'): actual.append(entry.name)
+        return bool(m.get('name_protected') or m.get('title') or filename_hash(actual)!=expected)
+    except (OSError,ValueError,TypeError,KeyError,AttributeError): return True
+
+def bytes_in(p):
+    # No symlink traversal, no recursive scans of arbitrary user directories.
+    try:
+        return sum(x.stat().st_size for x in p.iterdir() if x.is_file() and not x.is_symlink())
+    except FileNotFoundError: return 0
+
 class Store:
     def __init__(self, path):
         self.path=Path(path); self.path.mkdir(parents=True,exist_ok=True); self._mutex=threading.RLock(); self._depth=0
@@ -88,25 +116,42 @@ class Store:
             if not p.is_dir() or p.is_symlink() or not ID.fullmatch(p.name) or (p/'session.json').is_symlink(): continue
             m=read_json(p/'session.json')
             if isinstance(m,dict) and m.get('id')==p.name and m.get('complete') is True:
-                m=m.copy(); m['favorite']=(p/'favorite').exists(); result.append(m)
+                m=m.copy(); m['favorite']=(p/'favorite').exists()
+                m['name_protected']=name_protected(p,m)
+                m['protected']=m['favorite'] or m['name_protected']
+                m['bytes']=bytes_in(p)
+                result.append(m)
         return sorted(result,key=lambda m:(m.get('order',0),m['id']),reverse=True)
+    def ring_metrics(self,usage=None):
+        d=(usage or (lambda: shutil.disk_usage(self.path)))()
+        sessions=self.sessions()
+        eligible=sum(m['bytes'] for m in sessions if not m['protected'])
+        protected=sum(m['bytes'] for m in sessions if m['protected'])
+        active=sum(bytes_in(p) for p in self.path.iterdir() if p.name.startswith('.open-') and ID.fullmatch(p.name[6:]) and p.is_dir() and not p.is_symlink())
+        ring=eligible+active
+        capacity=ring+d.free
+        reserve=min(64*1024*1024,max(1,d.total//20))
+        return dict(ring_bytes=ring,ring_capacity=capacity,ring_percent=round(100*ring/capacity,2) if capacity else 0,protected_bytes=protected,free=d.free,reserve=reserve),sessions
+
     def cleanup(self,cfg,now=None,usage=None):
-        # Only complete, owned sessions, grouped so stereo pairs stay together.
+        # The ring occupies only its own files plus free space. Saved files and
+        # unrelated files reduce available capacity, not the ring's used bytes.
         now=time.time() if now is None else now
-        usage=usage or (lambda: shutil.disk_usage(self.path))
-        def pct():
-            d=usage(); return 100*d.used/d.total if d.total else 100
-        if not cfg['retention_hours'] and pct()<cfg['high']: return
-        candidates=[m for m in reversed(self.sessions()) if not m['favorite']]
+        stats,sessions=self.ring_metrics(usage)
+        candidates=[m for m in reversed(sessions) if not m['protected']]
         for m in candidates[:]:
             age=cfg['retention_hours']
             if age and now>=m['created'] and now-m['created']>age*3600:
                 self.try_remove(m['id']); candidates.remove(m)
-        if pct()>=cfg['high']:
+        stats,_=self.ring_metrics(usage)
+        if stats['ring_percent']>=cfg['high'] or stats['free']<=stats['reserve']:
             for m in candidates:
-                if pct()<=cfg['low']: break
+                if stats['ring_percent']<=cfg['low'] and stats['free']>stats['reserve']: break
                 self.try_remove(m['id'])
-            if pct()>=cfg['high']: raise OSError('Storage full: no deletable recordings')
+                stats,_=self.ring_metrics(usage)
+        if stats['free']<=stats['reserve']:
+            raise OSError('Storage full: no deletable recordings / reserve exhausted')
+        return stats
     def try_remove(self,sid):
         # A concurrent web request may have protected or already deleted this session.
         try: self.remove(sid)
@@ -116,11 +161,32 @@ class Store:
         if not ID.fullmatch(sid): raise ValueError('id')
         with self.lock():
             p=self.path/sid; m=read_json(p/'session.json',{})
-            if p.is_symlink() or not m.get('complete') or m.get('id')!=sid or (p/'favorite').exists(): raise ValueError('protected or incomplete')
-            tomb=self.path/('.delete-'+sid); os.replace(p,tomb); syncdir(self.path)
-        try: shutil.rmtree(tomb)
-        except FileNotFoundError: pass
-        syncdir(self.path)
+            if p.is_symlink() or not m.get('complete') or m.get('id')!=sid or (p/'favorite').exists() or name_protected(p,m): raise ValueError('protected or incomplete')
+            tomb=self.path/('.delete-'+sid)
+            if tomb.exists(): raise ValueError('unfinished deletion')
+            os.rename(p,tomb); syncdir(self.path)
+        self.purge_tomb(tomb,sid)
+
+    def purge_tomb(self,tomb,sid):
+        # Samba cannot access the tomb. Never recursively delete user content.
+        with self.lock():
+            if not tomb.exists(): return
+            m=read_json(tomb/'session.json',{})
+            if not isinstance(m,dict) or m.get('id')!=sid or not m.get('complete') or (tomb/'favorite').exists() or name_protected(tomb,m):
+                self.restore_tomb(tomb,sid); return
+            try:
+                for name in original_names(m):
+                    (tomb/name).unlink()
+                if set(x.name for x in tomb.iterdir())!={'session.json'}:
+                    self.restore_tomb(tomb,sid); return
+                (tomb/'session.json').unlink(); tomb.rmdir(); syncdir(self.path)
+            except OSError:
+                self.restore_tomb(tomb,sid)
+
+    def restore_tomb(self,tomb,sid):
+        destination=self.path/sid
+        if not destination.exists() and tomb.exists():
+            os.rename(tomb,destination); syncdir(self.path)
     def favorite(self,sid,flag):
         if not ID.fullmatch(sid): raise ValueError('id')
         with self.lock():
@@ -135,15 +201,14 @@ class Store:
         with self.lock():
             p=self.path/sid; m=read_json(p/'session.json',{})
             if p.is_symlink() or m.get('id')!=sid or not m.get('complete'): raise ValueError('unknown session')
-            m['title']=title.strip(); atomic_json(p/'session.json',m)
+            m['title']=title.strip(); m['name_protected']=True; atomic_json(p/'session.json',m)
     def recover(self):
         problems=[]
         with self.lock():
             for p in self.path.iterdir():
                 if p.is_symlink() or not p.is_dir(): continue
                 if p.name.startswith('.delete-') and ID.fullmatch(p.name[8:]):
-                    try: shutil.rmtree(p)
-                    except FileNotFoundError: pass
+                    self.purge_tomb(p,p.name[8:])
                     continue
                 if not p.name.startswith('.open-') or not ID.fullmatch(p.name[6:]): continue
                 if (p/'session.json').is_symlink(): problems.append(p.name); continue
@@ -198,7 +263,7 @@ class SegmentWriter:
             files.append(dict(name=f'{sid}_{i+1:02d}_{safe_name(label)}.wav',channels=len(g),inputs=[x+1 for x in g]))
         # A monotonic sequence persisted via the previous highest order, even without RTC/NTP.
         existing=self.store.sessions(); order=max([x.get('order',0) for x in existing]+[0])+1
-        self.meta=dict(id=sid,created=created,order=order,stream=self.session,segment=self.seq,offset=self.frame_offset,rate=self.rate,bits=24,files=files,frames=0,checkpoint=0,complete=False)
+        self.meta=dict(id=sid,created=created,order=order,stream=self.session,segment=self.seq,offset=self.frame_offset,rate=self.rate,bits=24,files=files,filename_hash=filename_hash([f['name'] for f in files]),frames=0,checkpoint=0,complete=False)
         atomic_json(self.p/'session.json',self.meta); syncdir(self.store.path)
         self.handles=[]; self.frames=0
         for f in files:
