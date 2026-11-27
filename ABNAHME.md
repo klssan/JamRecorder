@@ -13,7 +13,7 @@
 | Web-API: Einrichtung/Login (Samba-Helper simuliert), Origin-Prüfung, Einstellungen, Range-Download, Favoriten, Umbenennen, Traversal-Schutz | bestanden |
 | Daemon-Prozess mit simuliertem USB/MIDI: Daueraufnahme, harter Prozessabbruch, Recovery, alle 3 Modi, USB-Hotplug, sauberer Stop | bestanden |
 
-Gesamt: 18 Tests erfolgreich. Kein physischer Pi, kein echter USB-Audiostream und kein echter Samba-Client beteiligt. Shell-/Python-/JavaScript-Syntax zusätzlich geprüft.
+Gesamt: 24 Tests erfolgreich (0.1.1-beta.1). Zusätzlich: USB-Dateisystemauswahl und Mount-Optionen, Fehlerweitergabe, Checkpoint-Status und Hintergrund-Speicherpflege. Kein physischer Pi, kein echter USB-Audiostream und kein echter Samba-Client beteiligt. Shell-/Python-/JavaScript-Syntax zusätzlich geprüft.
 
 ## Stufe 1 – Image-Build und erster Start (offen)
 
@@ -21,6 +21,8 @@ Gesamt: 18 Tests erfolgreich. Kein physischer Pi, kein echter USB-Audiostream un
 - Boot mit Ethernet und UMC404HD, kein Monitor/Keyboard; erste automatische Partitionsvergrößerung prüfen. Nach abgeschlossenem ersten Start 10 normale Kaltstarts: Zeit ab Strom an bis grün dauerhaft/echte Audioaufnahme messen. Ziel <=15 s, Obergrenze 30 s; nicht durch bloßen Prozessstart messen. Ohne Netzwerk erneut messen.
 - Windows: Browser via mDNS und IP, einmaliges Passwort, Samba-Anmeldung und Copy/Play. Neustart: Auth und Einstellungen erhalten.
 - Basis: read-only physischer Root, flüchtiges Overlay, boot FAT ro, Daten ext4 rw; keine Aufnahme im Overlay oder bei fehlendem Datenmount.
+
+- Externe Datenträger: FAT32, exFAT, NTFS, ext4 sowie Btrfs/XFS/F2FS soweit Treiber vorhanden, jeweils mit bereits vorhandenen Fremddateien. Schreibprobe, 15-Minuten-Dateiwechsel, Favoriten, 90/85-%-Löschlogik, Reboot und Samba testen. Keine fremden Dateien verändern. Mehrere Partitionen, schreibgeschützte und unbekannte Formate: sicherer SD-Fallback mit sichtbarem Hinweis. USB-Medium nur bei ausgeschaltetem Pi wechseln.
 
 ## Stufe 2 – echtes Audio (offen)
 

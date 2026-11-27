@@ -1,4 +1,4 @@
-# Jam Recorder 0.1.0 – Hardware-Beta (Quellprojekt)
+# Jam Recorder 0.1.1-beta.1 – Hardware-Beta (Quellprojekt)
 
 Ein headless, lokaler musikalischer Flugschreiber für den Raspberry Pi 2B (32 Bit), USB-Audio und USB-/ALSA-MIDI. Ziel: Strom ein, Musik machen, nichts bedienen. Dieses Projekt enthält die Anwendung, die Systemintegration und einen automatisierten SD-Image-Builder. **Es ist noch kein gebautes oder auf einem Pi gestartetes Image.** Die Hardware-Abnahme steht aus.
 
@@ -16,7 +16,7 @@ Ein headless, lokaler musikalischer Flugschreiber für den Raspberry Pi 2B (32 B
 
 ## Geplante Inbetriebnahme (nach erfolgreichem Image-Build)
 
-1. `jamrecorder-0.1.0-pi2-armhf.img.xz` und `SHA256SUMS` aus GitHub Releases laden. Die Prüfsumme kontrollieren. Raspberry Pi Imager: eigenes Image wählen und auf eine SD-Karte schreiben. **Alle vorhandenen SD-Daten werden dabei gelöscht.** Keine OS-Anpassungen im Imager anwenden.
+1. `jamrecorder-0.1.1-beta.1-pi2-armhf.img.xz` und `SHA256SUMS` aus GitHub Releases laden. Die Prüfsumme kontrollieren. Raspberry Pi Imager: eigenes Image wählen und auf eine SD-Karte schreiben. **Alle vorhandenen SD-Daten werden dabei gelöscht.** Keine OS-Anpassungen im Imager anwenden.
 2. SD einsetzen, Ethernet anschließen, UMC404HD (oder anderes kompatibles USB-Audiogerät) anschließen, einschalten. Das Gerät erhält die IP per DHCP. Die Datenpartition wächst beim ersten Start auf die verfügbare Kartengröße. Dieser erste Start kann wesentlich länger dauern als ein normaler Start. Kein Bildschirm, keine Tastatur, kein SSH.
 3. Unter `http://jamrecorder.local` im Browser ein eigenes Passwort (mindestens 12 Zeichen) setzen. Aufnahme läuft bereits unabhängig davon. Die erste Einrichtung ausschließlich in einem vertrauenswürdigen Heimnetz durchführen. Falls mDNS nicht funktioniert: IP-Adresse im Router nachsehen.
 4. In Windows Explorer `\\jamrecorder.local\recordings` (alternativ `\\<IP-Adresse>\recordings`) öffnen; Benutzer `jamrecorder`, dasselbe Passwort. Das Share ist absichtlich schreibgeschützt. WAVs direkt kopieren bzw. in Reaper importieren. Löschen und Favoritenverwaltung erfolgen im Web.
@@ -28,7 +28,7 @@ Netzwerk ausschließlich im eigenen LAN; kein Portforwarding, kein öffentliches
 
 Empfehlung: 128 GB High-Endurance SD und geeignetes stabiles Netzteil. Bei 4 Kanälen, 48 kHz/24 Bit: 2,0736 GB pro Stunde, 518,4 MB pro 15-Minuten-Abschnitt (beide WAVs zusammen), 20,736 GB pro 10 Stunden. Tatsächlicher Ringspeicher hängt vom freien Datenbereich, Favoriten und Overhead ab. Kein automatisches Löschen nach drei Tagen, solange Platz vorhanden ist.
 
-Optional: ein bereits ext4-formatiertes USB-Speichermedium mit Dateisystem-Label `JAMREC` wird beim Booten verwendet (`jamrecordings`-Ordner). Es wird nie automatisch formatiert. Einstellungen/Passwort bleiben auf der SD. Ohne solches Medium wird die SD-Datenpartition verwendet. Speichermedium nur bei ausgeschaltetem Gerät wechseln, nicht im Betrieb abziehen. Mehrere gleich benannte Medien werden abgelehnt. Formatierung/Label sind nur für dieses optionale Medium notwendig.
+Optional: USB-Stick, SSD oder Festplatte vor dem Start anschließen. FAT32, exFAT, NTFS (ntfs-3g), ext2/3/4, Btrfs, XFS und F2FS werden bei verfügbarer Linux-Dateisystemunterstützung automatisch erkannt und beschreibbar eingebunden. Keine Formatierung oder spezielle Kennzeichnung nötig. Nur der Ordner `jamrecordings` wird verwendet, keine fremden Dateien gelöscht. Bei mehreren geeigneten Partitionen kann genau eine mit Label `JAMREC` bevorzugt werden; sonst sichere SD-Auswahl mit Hinweis. Unbekannte, verschlüsselte, beschädigte oder nur lesbare Dateisysteme werden nicht repariert oder formatiert. Nicht während der Aufnahme abziehen; Speicherwechsel durch Neustart. Einstellungen und Passwort bleiben auf der SD. FAT/NTFS bieten weniger Schutz bei Stromausfall als ext4. Die Unterstützung ist auf echten Medien noch zu testen.
 
 | LED | Zielzustand |
 |---|---|
@@ -58,7 +58,7 @@ In `session.json` stehen u.a. `stream`, `segment`, `offset`, `frames`, `rate`, `
 
 ## Entwicklungs- und Release-Workflow
 
-Das ZIP enthält den Inhalt eines neuen, eigenen GitHub-Repositories. Nicht in das Onkyo-Projekt mischen. Entpackten Inhalt einschließlich `.github/workflows/build.yml` in ein leeres Repo mit Branch `main` übernehmen. Der Workflow startet bei Push, bei Pull Requests laufen nur Tests. Bei `main`-Push oder manuellem Workflow-Start wird ein Image als Actions-Artefakt gebaut. Ein Tag `v0.1.0` veröffentlicht es als Prerelease mit SHA256SUMS. Kein externer Zugriffstoken nötig, der GitHub-Workflow verwendet sein eingebautes Token.
+Das ZIP enthält den Inhalt eines neuen, eigenen GitHub-Repositories. Nicht in das Onkyo-Projekt mischen. Entpackten Inhalt einschließlich `.github/workflows/build.yml` in ein leeres Repo mit Branch `main` übernehmen. Der Workflow startet bei Push, bei Pull Requests laufen nur Tests. Bei `main`-Push oder manuellem Workflow-Start wird ein Image als Actions-Artefakt gebaut. Ein erfolgreicher Main-Build veröffentlicht Beta-Versionen automatisch als Prerelease mit SHA256SUMS. Kein externer Zugriffstoken nötig, der GitHub-Workflow verwendet sein eingebautes Token.
 
 Der Builder verwendet ein offizielles, 32-Bit Raspberry Pi OS Lite (Bookworm, 2026-10-06) mit fester Downloadadresse und veröffentlichter SHA-256-Prüfsumme. Es erweitert die Partitionen im Image, installiert die ARM-Pakete im emulierten Chroot und integriert die Systemdienste sowie ein ARMv7-initramfs. Der Prozess braucht Netzwerkzugriff, Root-Rechte, loop devices und QEMU-arm/binfmt. Basis: <https://www.raspberrypi.com/software/operating-systems/>. Debian-Paketstände bleiben durch Sicherheitsupdates veränderlich; der Build ist nicht byteidentisch reproduzierbar.
 
@@ -81,3 +81,10 @@ Die Image-Pipeline selbst wurde in der aktuellen Entwicklungsumgebung **nicht au
 - Fehlerbehebung bei beschädigtem Datenträger kann einen SD-Tausch oder eine separate Datenrettung erfordern. Kein Gerät kann absolute Wartungsfreiheit garantieren.
 
 Siehe [ABNAHME.md](ABNAHME.md) für den Testplan.
+
+## Stabilitätsrunde 0.1.1-beta.1
+
+- Speicherpflege im Hintergrund, Aufnahmezustand an bestätigte Checkpoints gekoppelt, Unterbrechungen bleiben nach Neustart sichtbar.
+- Webserver mit begrenzten gleichzeitigen Anfragen; niedrigere Priorität für Web/Samba.
+- Eingebaute deutschsprachige Bedienungsanleitung, Speicherformat und Fallback-Hinweise in der Oberfläche.
+- USB-Medien ohne Neuformatierung, keine automatische Umschaltung im Betrieb.

@@ -5,6 +5,8 @@ Before=jam-recorder.service jam-web.service smbd.service
 StartLimitIntervalSec=0
 [Service]
 Type=oneshot
+WorkingDirectory=/opt/jamrecorder
+Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/local/sbin/jam-data
 RemainAfterExit=true
 TimeoutStartSec=180

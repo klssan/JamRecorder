@@ -49,7 +49,7 @@ class PCM:
         a.snd_pcm_hw_params_current.argtypes=[C.c_void_p,C.c_void_p]; a.snd_pcm_hw_params_current.restype=C.c_int
         a.snd_pcm_hw_params_get_rate.argtypes=[C.c_void_p,C.POINTER(C.c_uint),C.POINTER(C.c_int)]; a.snd_pcm_hw_params_get_rate.restype=C.c_int
         a.snd_pcm_hw_params_get_channels.argtypes=[C.c_void_p,C.POINTER(C.c_uint)]; a.snd_pcm_hw_params_get_channels.restype=C.c_int
-        channels=[cfg['channels']] if cfg['channels'] else (dev['channels'] or list(dict.fromkeys([2,1,4,6,8,16,32]+list(range(3,33)))))
+        channels=[cfg['channels']] if cfg['channels'] else (dev['channels'] or list(dict.fromkeys([4,2,1,6,8,16,32]+list(range(3,33)))))
         channels=[n for n in channels if 1<=n<=32]
         # Do not silently resample or mix. Try native requested rate first.
         for rate in dict.fromkeys([cfg['rate'],48000,44100,96000,88200]):

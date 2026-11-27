@@ -37,6 +37,11 @@ jobs:
           test -e /proc/sys/fs/binfmt_misc/qemu-arm
       - name: Build bootable SD image
         run: sudo -E bash image/build.sh
+      - name: Verify compressed image and checksum
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          xz -t ./*.img.xz
       - uses: actions/upload-artifact@v4
         with:
           name: jamrecorder-pi2-armhf
@@ -45,12 +50,13 @@ jobs:
           compression-level: 0
           retention-days: 14
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     needs: image
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: jamrecorder-pi2-armhf
@@ -59,8 +65,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Jam Recorder $GITHUB_REF_NAME (Hardware-Beta)" --notes "Automated software tests passed. Raspberry Pi 2, UMC404HD, boot time and power-cut tests still required. Back up the SD card before flashing."
+          version=$(python3 -c 'from jam import __version__; print(__version__)')
+          tag="v$version"
+          [[ "$version" == *beta* ]] || { echo 'Only beta versions auto-publish'; exit 0; }
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then exit 1; fi
+          (cd dist && sha256sum -c SHA256SUMS)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; use a new version for new binaries."
+            exit 0
           fi
+          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Jam Recorder $tag (Hardware-Beta)" --notes "Automated software tests and image integrity checks passed. Raspberry Pi 2, UMC404HD, boot time and power-cut tests still required. Back up the SD card before flashing."

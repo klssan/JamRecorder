@@ -29,7 +29,7 @@ def main():
                 path=RUN/'led.json'; atomic_json(path,{'green_control':green is not None,'red_control':red is not None,'undervoltage':undervolt},False)
             except OSError: pass
         state=s.get('state') if fresh else 'boot' if time.monotonic()-boot<30 else 'error'
-        if undervolt: state='error'
+        if undervolt or (state=='recording' and (s.get('durable_age') is None or s['durable_age']+max(0,time.monotonic()-s.get('updated_mono',0))>8)): state='error'
         g=state=='recording' or state in ('boot','ready') and tick%4<2
         r=state=='waiting' or state=='error' and tick%2==0
         set_led(green,g); set_led(red,r); time.sleep(.25); tick+=1

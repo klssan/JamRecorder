@@ -3,7 +3,7 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -o Acquire::Retries=3
-apt-get install -y --no-install-recommends -o Acquire::Retries=3 python3 libasound2 alsa-utils samba samba-common-bin avahi-daemon libnss-mdns sudo cloud-guest-utils e2fsprogs initramfs-tools
+apt-get install -y --no-install-recommends -o Acquire::Retries=3 python3 libasound2 alsa-utils samba samba-common-bin avahi-daemon libnss-mdns sudo cloud-guest-utils e2fsprogs initramfs-tools ntfs-3g exfatprogs
 getent group jamrecorder >/dev/null || groupadd --system jamrecorder
 id jamrecorder >/dev/null 2>&1 || useradd --system --gid jamrecorder --groups audio --home-dir /nonexistent --shell /usr/sbin/nologin jamrecorder
 usermod -aG audio jamrecorder
@@ -19,6 +19,11 @@ cat > /etc/systemd/system/smbd.service.d/jam.conf <<'CONF'
 [Unit]
 Requires=jam-data.service
 After=jam-data.service
+[Service]
+Nice=5
+CPUWeight=25
+IOWeight=25
+TasksMax=48
 CONF
 cat > /etc/systemd/journald.conf.d/jam.conf <<'CONF'
 [Journal]

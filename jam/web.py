@@ -142,6 +142,16 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads=True
     request_queue_size=16
+    slots=threading.BoundedSemaphore(12)
+    def process_request(self,request,client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request); return
+        try: super().process_request(request,client_address)
+        except BaseException:
+            self.slots.release(); raise
+    def process_request_thread(self,request,client_address):
+        try: super().process_request_thread(request,client_address)
+        finally: self.slots.release()
 
 def main():
     global STORE

@@ -14,28 +14,34 @@ test_ring_deletes_oldest_unprotected_and_keeps_pairs (test_core.RecordingTests.t
 test_uncheckpointed_audio_preserved_for_manual_recovery (test_core.RecordingTests.test_uncheckpointed_audio_preserved_for_manual_recovery) ... ok
 test_modes_restart_and_hotplug (test_daemon.DaemonIntegration.test_modes_restart_and_hotplug) ... ok
 test_real_48k_24bit_15_minute_boundary (test_full.RealBoundaryTest.test_real_48k_24bit_15_minute_boundary) ... ok
-test_auth_csrf_login_settings_and_range (test_web.WebTests.test_auth_csrf_login_settings_and_range) ... 127.0.0.1 - - [27/Nov/2026 23:01:17] "GET / HTTP/1.1" 200 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /api/settings HTTP/1.1" 401 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/setup HTTP/1.1" 403 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/setup HTTP/1.1" 400 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/setup HTTP/1.1" 200 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/setup HTTP/1.1" 409 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /api/settings HTTP/1.1" 200 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/settings HTTP/1.1" 200 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/record HTTP/1.1" 200 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /audio/20261127T230117Z-ed9c59a2eb52-000001/20261127T230117Z-ed9c59a2eb52-000001_01_Input_1_2.wav HTTP/1.1" 206 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /audio/../state/auth.json HTTP/1.1" 404 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/rename HTTP/1.1" 200 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/favorite HTTP/1.1" 200 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/delete HTTP/1.1" 400 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/logout HTTP/1.1" 200 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /audio/20261127T230117Z-ed9c59a2eb52-000001/20261127T230117Z-ed9c59a2eb52-000001_01_Input_1_2.wav HTTP/1.1" 401 -
-127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/login HTTP/1.1" 200 -
+test_all_mount_options_no_format (test_storage.StorageTests.test_all_mount_options_no_format) ... ok
+test_checkpoint_state_and_no_inline_cleanup (test_storage.StorageTests.test_checkpoint_state_and_no_inline_cleanup) ... ok
+test_label_disambiguates_but_no_arbitrary_choice (test_storage.StorageTests.test_label_disambiguates_but_no_arbitrary_choice) ... ok
+test_maintenance_runs_off_caller_thread (test_storage.StorageTests.test_maintenance_runs_off_caller_thread) ... ok
+test_select_only_usb_supported_rw_unmounted (test_storage.StorageTests.test_select_only_usb_supported_rw_unmounted) ... ok
+test_syncdir_does_not_ignore_io_error (test_storage.StorageTests.test_syncdir_does_not_ignore_io_error) ... ok
+test_auth_csrf_login_settings_and_range (test_web.WebTests.test_auth_csrf_login_settings_and_range) ... 127.0.0.1 - - [27/Nov/2026 23:15:25] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "GET /api/settings HTTP/1.1" 401 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/setup HTTP/1.1" 403 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/setup HTTP/1.1" 400 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/setup HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/setup HTTP/1.1" 409 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "GET /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/record HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "GET /audio/20261127T231525Z-fa1bf5c3eb9d-000001/20261127T231525Z-fa1bf5c3eb9d-000001_01_Input_1_2.wav HTTP/1.1" 206 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "GET /audio/../state/auth.json HTTP/1.1" 404 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/rename HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/favorite HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/delete HTTP/1.1" 400 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/logout HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "GET /audio/20261127T231525Z-fa1bf5c3eb9d-000001/20261127T231525Z-fa1bf5c3eb9d-000001_01_Input_1_2.wav HTTP/1.1" 401 -
+127.0.0.1 - - [27/Nov/2026 23:15:25] "POST /api/login HTTP/1.1" 200 -
 ok
-test_invalid_host_rejected (test_web.WebTests.test_invalid_host_rejected) ... 127.0.0.1 - - [27/Nov/2026 23:01:18] "GET / HTTP/1.1" 403 -
+test_invalid_host_rejected (test_web.WebTests.test_invalid_host_rejected) ... 127.0.0.1 - - [27/Nov/2026 23:15:25] "GET / HTTP/1.1" 403 -
 ok
 
 ----------------------------------------------------------------------
-Ran 18 tests in 11.375s
+Ran 24 tests in 11.282s
 
 OK
