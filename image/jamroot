@@ -1,0 +1,16 @@
+# initramfs-tools boot script: read-only SD root with bounded volatile overlay.
+. /scripts/local
+local_mount_root() {
+    local_top
+    local_device_setup "${ROOT}" 'root file system'
+    ROOT="${DEV}"
+    local_premount
+    modprobe ext4 || true
+    checkfs "$ROOT" root ext4
+    mkdir -p /jam-lower /jam-upper "$rootmnt"
+    mount -t ext4 -o ro,noatime "$ROOT" /jam-lower || panic 'Jam Recorder root mount failed'
+    modprobe overlay || true
+    mount -t tmpfs -o size=128m,mode=0700 tmpfs /jam-upper || panic 'Jam Recorder overlay tmpfs failed'
+    mkdir /jam-upper/upper /jam-upper/work
+    mount -t overlay -o lowerdir=/jam-lower,upperdir=/jam-upper/upper,workdir=/jam-upper/work overlay "$rootmnt" || panic 'Jam Recorder overlay failed'
+}

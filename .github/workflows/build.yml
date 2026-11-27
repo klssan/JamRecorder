@@ -1,0 +1,66 @@
+name: Jam Recorder image
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: jam-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 -m compileall -q jam tests
+      - run: for f in image/build.sh image/install.sh system/jam-data system/jam-samba-password; do bash -n "$f" || exit 1; done
+      - name: Real 15 minute synthetic split
+        run: JAM_FULL_TEST=1 python3 -m unittest discover -s tests -p test_full.py -v
+  image:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install image builder tools
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends qemu-user-static binfmt-support parted fdisk e2fsprogs xz-utils util-linux curl
+          sudo update-binfmts --enable qemu-arm
+          test -x /usr/bin/qemu-arm-static
+          test -e /proc/sys/fs/binfmt_misc/qemu-arm
+      - name: Build bootable SD image
+        run: sudo -E bash image/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jamrecorder-pi2-armhf
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jamrecorder-pi2-armhf
+          path: dist
+      - name: Publish hardware-unverified beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease --title "Jam Recorder $GITHUB_REF_NAME (Hardware-Beta)" --notes "Automated software tests passed. Raspberry Pi 2, UMC404HD, boot time and power-cut tests still required. Back up the SD card before flashing."
+          fi

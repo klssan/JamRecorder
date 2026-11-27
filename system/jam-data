@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+if mountpoint -q /srv/jam; then echo "Storage already mounted: refusing partial setup"; exit 1; fi
+part=/dev/mmcblk0p3
+for _ in $(seq 1 50); do [[ -b "$part" ]] && break; sleep .1; done
+[[ -b "$part" ]] || { echo 'JAMDATA partition missing'; exit 1; }
+[[ $(blkid -s LABEL -o value "$part") == JAMDATA ]] || { echo 'Unexpected data partition'; exit 1; }
+# Grow the last partition only if the card is larger than the image. Never format at runtime.
+rc=0; growpart /dev/mmcblk0 3 || rc=$?
+if [[ $rc -gt 1 ]]; then echo 'Partition growth failed'; exit "$rc"; fi
+rc=0; e2fsck -p "$part" || rc=$?
+[[ $rc -le 1 ]] || { echo 'Data filesystem requires repair'; exit 1; }
+resize2fs "$part"
+mount -o noatime,nodev,nosuid "$part" /srv/jam
+install -d -o jamrecorder -g jamrecorder -m 0750 /srv/jam/recordings /srv/jam/state /run/jamrecorder
+install -d -o root -g root -m 0700 /srv/jam/samba /srv/jam/samba/private /srv/jam/samba/state /srv/jam/samba/cache
+# Optional preformatted ext4 volume with label JAMREC, chosen only at startup.
+# Never format arbitrary USB devices, never switch recording paths while active.
+mapfile -t usb < <(blkid -t LABEL=JAMREC -o device || true)
+storage=SD
+if [[ ${#usb[@]} -gt 1 ]]; then echo 'Multiple JAMREC volumes: refusing ambiguous storage'; exit 1; fi
+if [[ ${#usb[@]} -eq 1 ]]; then
+    [[ $(blkid -s TYPE -o value "${usb[0]}") == ext4 ]] || { echo 'JAMREC must use ext4'; exit 1; }
+    [[ ${usb[0]} != /dev/mmcblk0* ]] || { echo 'JAMREC must not be the system card'; exit 1; }
+    install -d -m 0755 /mnt/jam-usb
+    rc=0; e2fsck -p "${usb[0]}" || rc=$?; [[ $rc -le 1 ]]
+    mount -o noatime,nodev,nosuid,noexec "${usb[0]}" /mnt/jam-usb
+    [[ ! -L /mnt/jam-usb/jamrecordings ]] || { echo 'Unsafe recording path'; exit 1; }
+    install -d -o jamrecorder -g jamrecorder -m 0750 /mnt/jam-usb/jamrecordings
+    mount --bind /mnt/jam-usb/jamrecordings /srv/jam/recordings
+    storage=USB
+fi
+printf '{"type":"%s"}\n' "$storage" > /run/jamrecorder/storage.json
+chmod 0644 /run/jamrecorder/storage.json
+python3 - <<'PY'
+import json,time,subprocess
+try:
+    with open('/srv/jam/state/clock.json') as f: saved=int(json.load(f)['epoch'])
+    if int(time.time())<saved<4102444800: subprocess.run(['date','-s','@'+str(saved)],check=False,stdout=subprocess.DEVNULL)
+except (OSError,ValueError,KeyError,TypeError): pass
+PY

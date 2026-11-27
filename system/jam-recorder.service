@@ -1,0 +1,27 @@
+[Unit]
+Description=Jam Recorder audio engine
+Requires=jam-data.service
+After=jam-data.service sound.target
+StartLimitIntervalSec=0
+[Service]
+Type=notify
+User=jamrecorder
+Group=jamrecorder
+SupplementaryGroups=audio
+WorkingDirectory=/opt/jamrecorder
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m jam.daemon
+Restart=always
+RestartSec=2
+WatchdogSec=15
+TimeoutStartSec=25
+TimeoutStopSec=5
+Nice=-5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/jam /run/jamrecorder
+PrivateTmp=true
+UMask=0027
+[Install]
+WantedBy=multi-user.target

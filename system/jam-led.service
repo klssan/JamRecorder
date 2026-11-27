@@ -1,0 +1,11 @@
+[Unit]
+Description=Jam Recorder status LEDs
+After=local-fs.target
+[Service]
+ExecStart=/usr/bin/python3 -m jam.led
+WorkingDirectory=/opt/jamrecorder
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=1
+[Install]
+WantedBy=multi-user.target

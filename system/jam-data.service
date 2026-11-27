@@ -1,0 +1,12 @@
+[Unit]
+Description=Prepare persistent Jam Recorder storage
+After=local-fs.target
+Before=jam-recorder.service jam-web.service smbd.service
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/jam-data
+RemainAfterExit=true
+TimeoutStartSec=180
+[Install]
+WantedBy=multi-user.target

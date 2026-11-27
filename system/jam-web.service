@@ -1,0 +1,17 @@
+[Unit]
+Description=Jam Recorder web UI
+Requires=jam-data.service
+After=jam-data.service
+StartLimitIntervalSec=0
+[Service]
+User=jamrecorder
+Group=jamrecorder
+WorkingDirectory=/opt/jamrecorder
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 JAM_PORT=80
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ExecStart=/usr/bin/python3 -m jam.web
+Restart=always
+RestartSec=2
+UMask=0077
+[Install]
+WantedBy=multi-user.target

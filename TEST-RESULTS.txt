@@ -1,0 +1,41 @@
+test_alsa_formats (test_core.RecordingTests.test_alsa_formats) ... ok
+test_alsa_null_device_smoke_if_available (test_core.RecordingTests.test_alsa_null_device_smoke_if_available) ... ok
+test_below_threshold_does_not_delete (test_core.RecordingTests.test_below_threshold_does_not_delete) ... ok
+test_clock_goes_backward_order_still_correct (test_core.RecordingTests.test_clock_goes_backward_order_still_correct) ... ok
+test_disabled_pair (test_core.RecordingTests.test_disabled_pair) ... ok
+test_exact_split_and_channel_order_irregular_reads (test_core.RecordingTests.test_exact_split_and_channel_order_irregular_reads) ... ok
+test_full_protected_disk_fails_safely (test_core.RecordingTests.test_full_protected_disk_fails_safely) ... ok
+test_invalid_settings_and_traversal (test_core.RecordingTests.test_invalid_settings_and_traversal) ... ok
+test_mono_padding_and_odd_channel_count (test_core.RecordingTests.test_mono_padding_and_odd_channel_count) ... ok
+test_never_deletes_active_or_unrelated (test_core.RecordingTests.test_never_deletes_active_or_unrelated) ... ok
+test_recover_at_common_durable_checkpoint (test_core.RecordingTests.test_recover_at_common_durable_checkpoint) ... ok
+test_recover_truncated_track_stays_synchronized (test_core.RecordingTests.test_recover_truncated_track_stays_synchronized) ... ok
+test_ring_deletes_oldest_unprotected_and_keeps_pairs (test_core.RecordingTests.test_ring_deletes_oldest_unprotected_and_keeps_pairs) ... ok
+test_uncheckpointed_audio_preserved_for_manual_recovery (test_core.RecordingTests.test_uncheckpointed_audio_preserved_for_manual_recovery) ... ok
+test_modes_restart_and_hotplug (test_daemon.DaemonIntegration.test_modes_restart_and_hotplug) ... ok
+test_real_48k_24bit_15_minute_boundary (test_full.RealBoundaryTest.test_real_48k_24bit_15_minute_boundary) ... ok
+test_auth_csrf_login_settings_and_range (test_web.WebTests.test_auth_csrf_login_settings_and_range) ... 127.0.0.1 - - [27/Nov/2026 23:01:17] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /api/settings HTTP/1.1" 401 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/setup HTTP/1.1" 403 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/setup HTTP/1.1" 400 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/setup HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/setup HTTP/1.1" 409 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/record HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /audio/20261127T230117Z-ed9c59a2eb52-000001/20261127T230117Z-ed9c59a2eb52-000001_01_Input_1_2.wav HTTP/1.1" 206 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /audio/../state/auth.json HTTP/1.1" 404 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/rename HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/favorite HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/delete HTTP/1.1" 400 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/logout HTTP/1.1" 200 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "GET /audio/20261127T230117Z-ed9c59a2eb52-000001/20261127T230117Z-ed9c59a2eb52-000001_01_Input_1_2.wav HTTP/1.1" 401 -
+127.0.0.1 - - [27/Nov/2026 23:01:17] "POST /api/login HTTP/1.1" 200 -
+ok
+test_invalid_host_rejected (test_web.WebTests.test_invalid_host_rejected) ... 127.0.0.1 - - [27/Nov/2026 23:01:18] "GET / HTTP/1.1" 403 -
+ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 11.375s
+
+OK
